@@ -1,0 +1,56 @@
+---
+title: "Astro + React Three Fiber(R3F) + GLSL 블로그 시작하기"
+description: "새로 개편한 블로그에서 R3F 인터랙티브 3D 데모, 커스텀 GLSL 셰이더, KaTeX 수식을 어떻게 작성하는지 정리한 샘플 포스트입니다."
+pubDate: 2026-12-28
+categories: ["Three.js", "R3F"]
+tags: ["threejs", "r3f", "glsl", "astro", "webgl"]
+archive: false
+---
+
+import DemoFrame from '@/components/DemoFrame.astro';
+import ShaderTorusDemo from '@/components/demos/ShaderTorusDemo';
+
+Jekyll에서 **Astro + React Three Fiber(R3F)** 환경으로 블로그를 개편했습니다.  
+이제 마크다운(`.mdx`) 글 안에 **실시간 3D 캔버스**, **GLSL 셰이더**, **KaTeX 수식**을 바로 넣을 수 있습니다.
+
+## 1. 실시간 R3F 데모 임베드
+
+아래는 `vite-plugin-glsl`로 분리한 `.vert`/`.frag` 셰이더를 `ShaderMaterial`에 연결해 렌더링한 데모입니다.  
+`client:only="react"` 디렉티브 덕분에 WebGL 컴포넌트는 서버(SSR)를 거치지 않고 브라우저에서만 깔끔하게 초기화됩니다.
+
+<DemoFrame
+  title="ShaderTorusDemo.tsx"
+  caption="마우스 드래그로 회전, 스크롤로 줌이 가능합니다."
+  height="400px"
+>
+  <ShaderTorusDemo client:only="react" />
+</DemoFrame>
+
+## 2. GLSL Fresnel 수식 메모
+
+시선 벡터 $\mathbf{V}$와 표면 법선 $\mathbf{N}$ 사이의 각도로 가장자리 발광(Fresnel) 효과를 계산합니다.
+
+$$
+F(\mathbf{N}, \mathbf{V}) = \left(1 - \max(\mathbf{N} \cdot \mathbf{V}, 0)\right)^p
+$$
+
+```glsl
+vec3 normal = normalize(vNormal);
+vec3 viewDir = normalize(vViewPosition);
+float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.8);
+```
+
+## 3. 새 스터디 글 추가 방법
+
+1. `src/components/demos/`에 R3F 컴포넌트(`.tsx`) 작성
+2. 필요하면 `src/shaders/`에 `.vert`/`.frag` 파일 작성
+3. `src/content/posts/`에 `.mdx` 파일을 만들고 `<DemoFrame>`으로 감싸서 import
+
+```tsx
+import DemoFrame from '@/components/DemoFrame.astro';
+import MyDemo from '@/components/demos/MyDemo';
+
+<DemoFrame title="MyDemo.tsx" height="400px">
+  <MyDemo client:only="react" />
+</DemoFrame>
+```

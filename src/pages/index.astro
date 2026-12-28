@@ -1,0 +1,90 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import HeroScene from '@/components/demos/HeroScene';
+
+const allPosts = await getCollection('posts', ({ data }) => !data.draft);
+const studyPosts = allPosts
+  .filter((p) => !p.data.archive)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 4);
+
+const archiveCount = allPosts.filter((p) => p.data.archive).length;
+---
+
+<BaseLayout>
+  <!-- Hero with live React Three Fiber canvas -->
+  <section class="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[#060911]">
+    <div class="h-[340px] w-full sm:h-[400px]">
+      <HeroScene client:only="react" />
+    </div>
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060911] via-[#060911]/35 to-transparent" />
+    <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+      <p class="mb-2 inline-block rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-0.5 font-mono text-xs text-sky-300">
+        Three.js · React Three Fiber · GLSL
+      </p>
+      <h1 class="text-2xl font-bold tracking-tight text-white sm:text-4xl">
+        골치 Studio
+      </h1>
+      <p class="mt-2 max-w-xl text-sm text-slate-300 sm:text-base">
+        실시간 WebGL 데모, 셰이더 실험, 3D 수학 노트를 정리하는 공간입니다.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2.5">
+        <a
+          href="/demos/"
+          class="rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition hover:bg-sky-400"
+        >
+          3D 데모 보기
+        </a>
+        <a
+          href="/posts/"
+          class="rounded-lg border border-slate-600 bg-slate-900/70 px-4 py-2 text-sm font-medium text-slate-100 backdrop-blur transition hover:border-sky-400"
+        >
+          스터디 글 목록
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent 3D Study Posts -->
+  <section class="mt-12">
+    <div class="mb-5 flex items-end justify-between">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight">최근 스터디 글</h2>
+        <p class="mt-1 text-sm text-[var(--text-muted)]">Three.js, R3F, GLSL 학습 기록</p>
+      </div>
+      <a href="/posts/" class="text-sm font-medium text-[var(--accent)] hover:underline">
+        전체 보기 →
+      </a>
+    </div>
+
+    {studyPosts.length > 0 ? (
+      <div class="grid gap-4 sm:grid-cols-2">
+        {studyPosts.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    ) : (
+      <p class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-6 text-sm text-[var(--text-muted)]">
+        아직 작성된 스터디 글이 없습니다.
+      </p>
+    )}
+  </section>
+
+  <!-- Archive Callout -->
+  <section class="mt-12 flex flex-col items-start justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-6 sm:flex-row sm:items-center">
+    <div>
+      <h2 class="text-base font-semibold">기존 Jekyll 블로그 아카이브</h2>
+      <p class="mt-1 text-sm text-[var(--text-muted)]">
+        2016–2019년에 작성했던 웹 개발 글 {archiveCount}편이 아카이브에 보관되어 있습니다.
+      </p>
+    </div>
+    <a
+      href="/archive/"
+      class="shrink-0 rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+    >
+      아카이브 열기 →
+    </a>
+  </section>
+</BaseLayout>

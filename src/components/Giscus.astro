@@ -1,0 +1,38 @@
+---
+/**
+ * Giscus 댓글 컴포넌트 (GitHub Discussions 기반)
+ * 활성화하려면 GitHub 저장소에서 Discussions를 켜고
+ * https://giscus.app/ko 에서 repoId / categoryId 를 발급받아 아래 값을 채우세요.
+ */
+const GISCUS_ENABLED = false;
+---
+
+{GISCUS_ENABLED ? (
+  <section class="mt-14 border-t border-[var(--border)] pt-8" aria-label="댓글">
+    <script
+      is:inline
+      src="https://giscus.app/client.js"
+      data-repo="golch/golch.github.io"
+      data-repo-id="REPLACE_WITH_REPO_ID"
+      data-category="Announcements"
+      data-category-id="REPLACE_WITH_CATEGORY_ID"
+      data-mapping="pathname"
+      data-strict="0"
+      data-reactions-enabled="1"
+      data-emit-metadata="0"
+      data-input-position="bottom"
+      data-theme="preferred_color_scheme"
+      data-lang="ko"
+      crossorigin="anonymous"
+      async
+    ></script>
+  </section>
+) : (
+  <section class="mt-14 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)]">
+    <p>
+      댓글(Giscus)은 비활성화 상태입니다. GitHub Discussions 설정 후
+      <code class="mx-1 rounded border border-[var(--border)] px-1 py-0.5 font-mono">src/components/Giscus.astro</code>
+      에서 활성화할 수 있습니다.
+    </p>
+  </section>
+)}

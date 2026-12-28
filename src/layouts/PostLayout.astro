@@ -1,0 +1,121 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import Giscus from '@/components/Giscus.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  pubDate: Date;
+  updatedDate?: Date;
+  tags: string[];
+  categories: string[];
+  archive?: boolean;
+  headings?: MarkdownHeading[];
+}
+
+const {
+  title,
+  description = '',
+  pubDate,
+  updatedDate,
+  tags = [],
+  categories = [],
+  archive = false,
+  headings = [],
+} = Astro.props;
+
+const formattedDate = pubDate.toLocaleDateString('ko-KR', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+const formattedUpdated = updatedDate?.toLocaleDateString('ko-KR', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<BaseLayout title={title} description={description}>
+  <article class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_220px]">
+    <div class="min-w-0">
+      <header class="mb-8 border-b border-[var(--border)] pb-6">
+        <div class="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium">
+          {archive && (
+            <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-amber-400">
+              Archive (Jekyll)
+            </span>
+          )}
+          {categories.map((cat) => (
+            <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[var(--accent)]">
+              {cat}
+            </span>
+          ))}
+          <time datetime={pubDate.toISOString()} class="text-[var(--text-muted)]">
+            {formattedDate}
+          </time>
+          {formattedUpdated && (
+            <span class="text-[var(--text-muted)]">(수정: {formattedUpdated})</span>
+          )}
+        </div>
+
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+        {description && (
+          <p class="mt-3 text-base text-[var(--text-muted)]">{description}</p>
+        )}
+
+        {tags.length > 0 && (
+          <div class="mt-4 flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <a
+                href={`/tags/${encodeURIComponent(tag)}/`}
+                class="rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {archive && (
+        <div class="mb-8 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-[var(--text-muted)]">
+          이 글은 기존 Jekyll 블로그에서 이전된 아카이브 포스트입니다. 일부 외부 링크나 예전 코드 문법이 오래되었을 수 있습니다.
+        </div>
+      )}
+
+      <div class="prose-custom">
+        <slot />
+      </div>
+
+      <Giscus />
+    </div>
+
+    {tocHeadings.length > 0 && (
+      <aside class="hidden lg:block">
+        <div class="sticky top-24 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-4">
+          <p class="mb-3 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            목차
+          </p>
+          <nav aria-label="목차">
+            <ul class="space-y-1.5 text-xs">
+              {tocHeadings.map((h) => (
+                <li class={h.depth === 3 ? 'pl-3' : ''}>
+                  <a
+                    href={`#${h.slug}`}
+                    class="block truncate text-[var(--text-muted)] transition hover:text-[var(--accent)]"
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </aside>
+    )}
+  </article>
+</BaseLayout>

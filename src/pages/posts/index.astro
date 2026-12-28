@@ -1,0 +1,28 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft && !data.archive)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+---
+
+<BaseLayout title="Posts" description="Three.js, React Three Fiber, GLSL 스터디 글 목록">
+  <div class="mb-8 border-b border-[var(--border)] pb-5">
+    <h1 class="text-3xl font-bold tracking-tight">Study Posts</h1>
+    <p class="mt-2 text-sm text-[var(--text-muted)]">
+      Three.js · React Three Fiber · WebGL · GLSL 학습 기록 ({posts.length}편)
+    </p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {posts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </div>
+
+  <div class="mt-10 text-sm text-[var(--text-muted)]">
+    2016–2019년 기존 Jekyll 글은 <a href="/archive/" class="text-[var(--accent)] hover:underline">Archive</a>에서 볼 수 있습니다.
+  </div>
+</BaseLayout>

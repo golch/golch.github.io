@@ -1,0 +1,16 @@
+---
+import { SITE_AUTHOR, GITHUB_URL } from '@/consts';
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-16 border-t border-[var(--border)]">
+  <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-[var(--text-muted)] sm:flex-row sm:px-6">
+    <p>© {year} {SITE_AUTHOR}. Built with Astro, React Three Fiber &amp; GLSL.</p>
+    <div class="flex items-center gap-4">
+      <a href="/rss.xml" class="transition hover:text-[var(--accent)]">RSS</a>
+      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="transition hover:text-[var(--accent)]">
+        GitHub
+      </a>
+    </div>
+  </div>
+</footer>

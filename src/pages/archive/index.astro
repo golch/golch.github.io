@@ -1,0 +1,24 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+
+const archivePosts = (await getCollection('posts', ({ data }) => !data.draft && data.archive)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+---
+
+<BaseLayout title="Archive" description="기존 Jekyll 블로그(2016–2019)에서 이전된 글 목록">
+  <div class="mb-8 border-b border-[var(--border)] pb-5">
+    <h1 class="text-3xl font-bold tracking-tight">Archive</h1>
+    <p class="mt-2 text-sm text-[var(--text-muted)]">
+      기존 Jekyll 블로그(2016–2019)에서 이전한 기록입니다 ({archivePosts.length}편).
+    </p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {archivePosts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </div>
+</BaseLayout>

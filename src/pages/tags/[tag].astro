@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  const tags = new Set<string>();
+  for (const post of posts) {
+    for (const tag of post.data.tags) tags.add(tag);
+  }
+  return [...tags].map((tag) => ({
+    params: { tag },
+    props: {
+      tag,
+      posts: posts
+        .filter((p) => p.data.tags.includes(tag))
+        .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()),
+    },
+  }));
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<BaseLayout title={`#${tag}`} description={`${tag} 태그가 포함된 글 목록`}>
+  <div class="mb-8 border-b border-[var(--border)] pb-5">
+    <a href="/tags/" class="text-xs text-[var(--accent)] hover:underline">← 모든 태그</a>
+    <h1 class="mt-2 font-mono text-3xl font-bold tracking-tight">#{tag}</h1>
+    <p class="mt-1 text-sm text-[var(--text-muted)]">{posts.length}편의 글</p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {posts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </div>
+</BaseLayout>

@@ -1,0 +1,24 @@
+---
+interface Props {
+  title: string;
+  caption?: string;
+  height?: string;
+}
+
+const { title, caption, height = '420px' } = Astro.props;
+---
+
+<figure class="my-6 overflow-hidden rounded-xl border border-[var(--border)] bg-[#060911]">
+  <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-xs">
+    <span class="font-mono font-medium text-[var(--text)]">{title}</span>
+    <span class="text-[var(--text-muted)]">Drag: Rotate · Scroll: Zoom</span>
+  </div>
+  <div class="relative w-full" style={`height: ${height};`}>
+    <slot />
+  </div>
+  {caption && (
+    <figcaption class="border-t border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-xs text-[var(--text-muted)]">
+      {caption}
+    </figcaption>
+  )}
+</figure>
