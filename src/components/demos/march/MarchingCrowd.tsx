@@ -1,6 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Color, ExtrudeGeometry, LatheGeometry, Object3D, Shape, Vector2, type InstancedMesh } from 'three';
+import {
+  Color,
+  ExtrudeGeometry,
+  LatheGeometry,
+  Object3D,
+  Shape,
+  Vector2,
+  type InstancedMesh,
+} from 'three';
 
 const CROWD_COUNT = 400;
 const MIN_X = -0.5;
@@ -8,6 +16,9 @@ const MAX_X = 12.1;
 const FRONT_Z = -21;
 const BACK_Z = 29;
 const LOOP_LENGTH = BACK_Z - FRONT_Z;
+
+type HairStyle = 'short' | 'long' | 'ponytail' | 'beanie' | 'hood';
+type BagType = 'none' | 'backpack' | 'messenger' | 'tote';
 
 interface PersonData {
   baseX: number;
@@ -21,11 +32,15 @@ interface PersonData {
   coatColor: string;
   scarfColor: string;
   hairColor: string;
-  backpackColor: string;
+  beanieColor: string;
+  bagColor: string;
   pantsColor: string;
   shoeColor: string;
-  hasBackpack: boolean;
-  hasHoodUp: boolean;
+  hairStyle: HairStyle;
+  bagType: BagType;
+  bagSide: -1 | 1;
+  bagScaleX: number;
+  bagScaleY: number;
   seated: boolean;
 }
 
@@ -49,10 +64,10 @@ function createPufferTorsoGeometry() {
     new Vector2(0.0, -0.36),
     new Vector2(0.22, -0.36),
     new Vector2(0.245, -0.24),
-    new Vector2(0.225, -0.14), // 패딩 봉제선 잘록함
+    new Vector2(0.225, -0.14),
     new Vector2(0.255, -0.02),
     new Vector2(0.23, 0.1),
-    new Vector2(0.25, 0.22), // 넓은 어깨/가슴
+    new Vector2(0.25, 0.22),
     new Vector2(0.18, 0.34),
     new Vector2(0.09, 0.37),
     new Vector2(0.0, 0.37),
@@ -60,7 +75,20 @@ function createPufferTorsoGeometry() {
   return new LatheGeometry(pts, 14);
 }
 
-/** 모서리가 둥근 백팩 ExtrudeGeometry */
+/** 단발/긴머리 실루엣 (뒷머리·옆머리 자연스럽게 내려오는 형태) */
+function createLongHairGeometry() {
+  const pts = [
+    new Vector2(0.17, -0.22),
+    new Vector2(0.19, -0.12),
+    new Vector2(0.182, 0.0),
+    new Vector2(0.172, 0.1),
+    new Vector2(0.12, 0.18),
+    new Vector2(0.0, 0.2),
+  ];
+  return new LatheGeometry(pts, 12);
+}
+
+/** 둥근 학교 백팩 */
 function createBackpackGeometry() {
   const s = new Shape();
   const w = 0.15;
@@ -87,10 +115,37 @@ function createBackpackGeometry() {
   return geo;
 }
 
+/** 크로스백/메신저백 (가로로 넓은 형태) */
+function createMessengerBagGeometry() {
+  const s = new Shape();
+  const w = 0.19;
+  const h = 0.115;
+  const r = 0.03;
+  s.moveTo(-w + r, -h);
+  s.lineTo(w - r, -h);
+  s.quadraticCurveTo(w, -h, w, -h + r);
+  s.lineTo(w, h - r);
+  s.quadraticCurveTo(w, h, w - r, h);
+  s.lineTo(-w + r, h);
+  s.quadraticCurveTo(-w, h, -w, h - r);
+  s.lineTo(-w, -h + r);
+  s.quadraticCurveTo(-w, -h, -w + r, -h);
+
+  const geo = new ExtrudeGeometry(s, {
+    depth: 0.075,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  geo.center();
+  return geo;
+}
+
 /**
- * 코드 기반 고디테일 400명 밀집 겨울 군중 (InstancedMesh 12개 파츠)
- * - LatheGeometry 패딩 몸통(봉제선 실루엣), 양팔, 양다리, 개별 좌/우 신발
- * - 목도리 포인트, 헤어/비니/후드 구분, 베벨 백팩
+ * 다양한 헤어스타일·가방 변주가 적용된 400명 겨울 군중 (InstancedMesh)
+ * - 헤어 5종: 짧은 머리 / 단발·긴머리 / 포니테일 / 니트 비니 / 패딩 후드
+ * - 가방 4종: 없음(30%) / 백팩(32%) / 크로스·메신저백(20%) / 에코·숄더백(18%)
  */
 export default function MarchingCrowd({
   marching = false,
@@ -100,7 +155,10 @@ export default function MarchingCrowd({
   const scarvesRef = useRef<InstancedMesh>(null);
   const hoodsRef = useRef<InstancedMesh>(null);
   const headsRef = useRef<InstancedMesh>(null);
-  const hairsRef = useRef<InstancedMesh>(null);
+  const shortHairRef = useRef<InstancedMesh>(null);
+  const longHairRef = useRef<InstancedMesh>(null);
+  const ponytailRef = useRef<InstancedMesh>(null);
+  const beanieRef = useRef<InstancedMesh>(null);
   const leftLegsRef = useRef<InstancedMesh>(null);
   const rightLegsRef = useRef<InstancedMesh>(null);
   const leftShoesRef = useRef<InstancedMesh>(null);
@@ -108,9 +166,13 @@ export default function MarchingCrowd({
   const leftArmsRef = useRef<InstancedMesh>(null);
   const rightArmsRef = useRef<InstancedMesh>(null);
   const backpacksRef = useRef<InstancedMesh>(null);
+  const messengersRef = useRef<InstancedMesh>(null);
+  const totesRef = useRef<InstancedMesh>(null);
 
   const torsoGeo = useMemo(() => createPufferTorsoGeometry(), []);
+  const longHairGeo = useMemo(() => createLongHairGeometry(), []);
   const backpackGeo = useMemo(() => createBackpackGeometry(), []);
+  const messengerGeo = useMemo(() => createMessengerBagGeometry(), []);
   const dummy = useMemo(() => new Object3D(), []);
   const timeRef = useRef(0);
 
@@ -132,35 +194,56 @@ export default function MarchingCrowd({
       '#7f1d1d',
     ];
     const scarfPalette = ['#cbd5e1', '#94a3b8', '#7f1d1d', '#1e3a8a', '#374151', '#d6d3d1', '#3f6212'];
-    const hairPalette = ['#141417', '#1c1917', '#29221d', '#3a2c22', '#26262a', '#4a3728'];
+    const hairPalette = ['#141417', '#1c1917', '#29221d', '#3a2c22', '#26262a', '#4a3728', '#5c4033'];
+    const beaniePalette = ['#1f2937', '#334155', '#7f1d1d', '#e5e7eb', '#3f6212', '#1e3a8a', '#78350f'];
     const pantsPalette = ['#181b21', '#1f2937', '#27272a', '#292f38', '#334155'];
     const shoePalette = ['#111318', '#1e293b', '#e5e7eb', '#3f3f46', '#57534e'];
-    const bagPalette = ['#111827', '#1f2937', '#374151', '#44403c', '#334155', '#57534e'];
+    const bagPalette = ['#111827', '#1f2937', '#374151', '#44403c', '#334155', '#57534e', '#78350f', '#cbd5e1', '#1e3a5f'];
 
     const list: PersonData[] = [];
     for (let i = 0; i < CROWD_COUNT; i++) {
       const x = MIN_X + rand() * (MAX_X - MIN_X);
       const z = FRONT_Z + rand() * LOOP_LENGTH;
       const seated = !marching && z > 8 && rand() < 0.48;
-      const coatColor = coatPalette[Math.floor(rand() * coatPalette.length)];
+
+      // 헤어스타일 분포
+      const hr = rand();
+      let hairStyle: HairStyle = 'short';
+      if (hr < 0.34) hairStyle = 'short';
+      else if (hr < 0.6) hairStyle = 'long';
+      else if (hr < 0.74) hairStyle = 'ponytail';
+      else if (hr < 0.87) hairStyle = 'beanie';
+      else hairStyle = 'hood';
+
+      // 가방 분포
+      const br = rand();
+      let bagType: BagType = 'none';
+      if (br < 0.3) bagType = 'none';
+      else if (br < 0.62) bagType = 'backpack';
+      else if (br < 0.82) bagType = 'messenger';
+      else bagType = 'tote';
 
       list.push({
         baseX: x,
         baseZ: z,
         heightScale: 0.9 + rand() * 0.18,
         shoulderScale: 0.94 + rand() * 0.16,
-        baseYaw: (rand() - 0.5) * 0.42,
+        baseYaw: (rand() - 0.5) * 0.48,
         phase: rand() * Math.PI * 2,
         walkSpeed: 1.3 + rand() * 0.25,
         strideFreq: 5.0 + rand() * 0.8,
-        coatColor,
+        coatColor: coatPalette[Math.floor(rand() * coatPalette.length)],
         scarfColor: scarfPalette[Math.floor(rand() * scarfPalette.length)],
         hairColor: hairPalette[Math.floor(rand() * hairPalette.length)],
+        beanieColor: beaniePalette[Math.floor(rand() * beaniePalette.length)],
+        bagColor: bagPalette[Math.floor(rand() * bagPalette.length)],
         pantsColor: pantsPalette[Math.floor(rand() * pantsPalette.length)],
         shoeColor: shoePalette[Math.floor(rand() * shoePalette.length)],
-        backpackColor: bagPalette[Math.floor(rand() * bagPalette.length)],
-        hasBackpack: rand() > 0.22,
-        hasHoodUp: rand() < 0.18,
+        hairStyle,
+        bagType,
+        bagSide: rand() < 0.5 ? -1 : 1,
+        bagScaleX: 0.88 + rand() * 0.28,
+        bagScaleY: 0.86 + rand() * 0.26,
         seated,
       });
     }
@@ -178,8 +261,14 @@ export default function MarchingCrowd({
     const scarves = scarvesRef.current;
     const hoods = hoodsRef.current;
     const heads = headsRef.current;
-    const hairs = hairsRef.current;
+    const shortHair = shortHairRef.current;
+    const longHair = longHairRef.current;
+    const ponytail = ponytailRef.current;
+    const beanie = beanieRef.current;
     const backpacks = backpacksRef.current;
+    const messengers = messengersRef.current;
+    const totes = totesRef.current;
+
     if (
       !legsL ||
       !legsR ||
@@ -191,8 +280,13 @@ export default function MarchingCrowd({
       !scarves ||
       !hoods ||
       !heads ||
-      !hairs ||
-      !backpacks
+      !shortHair ||
+      !longHair ||
+      !ponytail ||
+      !beanie ||
+      !backpacks ||
+      !messengers ||
+      !totes
     ) {
       return;
     }
@@ -236,7 +330,7 @@ export default function MarchingCrowd({
       dummy.updateMatrix();
       legsR.setMatrixAt(i, dummy.matrix);
 
-      // 개별 좌/우 신발 (다리 스윙과 동기화)
+      // 개별 좌/우 신발
       const footLiftL = marching ? Math.max(0, Math.sin(cycle)) * 0.08 : 0;
       const footLiftR = marching ? Math.max(0, -Math.sin(cycle)) * 0.08 : 0;
       const footShiftL = marching ? Math.sin(cycle) * 0.18 : 0;
@@ -262,7 +356,7 @@ export default function MarchingCrowd({
       dummy.updateMatrix();
       shoesR.setMatrixAt(i, dummy.matrix);
 
-      // 퀼팅 패딩 몸통 (LatheGeometry)
+      // 퀼팅 패딩 몸통
       dummy.position.set(x, 1.03 * h + sitOffset + bounce, z);
       dummy.rotation.set(leanX, yaw, 0);
       dummy.scale.set(w * 1.12, h, 0.82);
@@ -276,7 +370,7 @@ export default function MarchingCrowd({
       dummy.updateMatrix();
       scarves.setMatrixAt(i, dummy.matrix);
 
-      // 양팔 (다리 반대 위상)
+      // 양팔
       const armY = 1.05 * h + sitOffset + bounce;
       const armOffset = 0.295 * w;
 
@@ -292,8 +386,8 @@ export default function MarchingCrowd({
       dummy.updateMatrix();
       armsR.setMatrixAt(i, dummy.matrix);
 
-      // 패딩 후드 (후드 뒤집어쓴 사람은 머리 위로 올림)
-      if (p.hasHoodUp) {
+      // 후드 (후드 쓴 사람만 머리 위)
+      if (p.hairStyle === 'hood') {
         dummy.position.set(x + backX * 0.02, 1.6 * h + sitOffset + bounce, z + backZ * 0.02);
         dummy.rotation.set(leanX, yaw, 0);
         dummy.scale.set(1.08, 1.12, 1.15);
@@ -306,27 +400,90 @@ export default function MarchingCrowd({
       hoods.setMatrixAt(i, dummy.matrix);
 
       // 머리
-      dummy.position.set(x, 1.58 * h + sitOffset + bounce, z - 0.02);
+      const headY = 1.58 * h + sitOffset + bounce;
+      dummy.position.set(x, headY, z - 0.02);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(1, 1.06, 1);
       dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
 
-      // 헤어 캡 / 비니 레이어 (후드 쓴 사람은 숨김)
-      dummy.position.set(x + backX * 0.02, 1.61 * h + sitOffset + bounce, z + backZ * 0.02);
+      // 헤어 1: 짧은 머리 (short 및 ponytail의 기본 캡)
+      dummy.position.set(x + backX * 0.015, headY + 0.03, z + backZ * 0.015);
       dummy.rotation.set(0, yaw, 0);
-      const hairScale = p.hasHoodUp ? 0.001 : 1;
-      dummy.scale.set(hairScale, hairScale, hairScale);
+      const showShort = p.hairStyle === 'short' || p.hairStyle === 'ponytail';
+      dummy.scale.set(showShort ? 1 : 0.001, showShort ? 1 : 0.001, showShort ? 1 : 0.001);
       dummy.updateMatrix();
-      hairs.setMatrixAt(i, dummy.matrix);
+      shortHair.setMatrixAt(i, dummy.matrix);
 
-      // 백팩 (일부는 없음)
+      // 헤어 2: 단발 / 긴머리
+      dummy.position.set(x + backX * 0.03, headY - 0.02, z + backZ * 0.03);
+      dummy.rotation.set(0.08, yaw, 0);
+      const showLong = p.hairStyle === 'long';
+      dummy.scale.set(showLong ? 1.02 : 0.001, showLong ? 1 : 0.001, showLong ? 1.05 : 0.001);
+      dummy.updateMatrix();
+      longHair.setMatrixAt(i, dummy.matrix);
+
+      // 헤어 3: 포니테일 묶음
+      dummy.position.set(x + backX * 0.19, headY - 0.04, z + backZ * 0.19);
+      dummy.rotation.set(0.45, yaw, 0);
+      const showPony = p.hairStyle === 'ponytail';
+      dummy.scale.set(showPony ? 1 : 0.001, showPony ? 1 : 0.001, showPony ? 1 : 0.001);
+      dummy.updateMatrix();
+      ponytail.setMatrixAt(i, dummy.matrix);
+
+      // 헤어 4: 겨울 니트 비니
+      dummy.position.set(x + backX * 0.01, headY + 0.04, z + backZ * 0.01);
+      dummy.rotation.set(-0.08, yaw, 0);
+      const showBeanie = p.hairStyle === 'beanie';
+      dummy.scale.set(showBeanie ? 1.02 : 0.001, showBeanie ? 1.08 : 0.001, showBeanie ? 1.02 : 0.001);
+      dummy.updateMatrix();
+      beanie.setMatrixAt(i, dummy.matrix);
+
+      // 가방 1: 백팩
       dummy.position.set(x + backX * 0.25, 1.08 * h + sitOffset + bounce, z + backZ * 0.25);
       dummy.rotation.set(leanX, yaw, 0);
-      const bagScale = p.hasBackpack ? 1 : 0.001;
-      dummy.scale.set(bagScale, bagScale * h, bagScale);
+      const showBackpack = p.bagType === 'backpack';
+      dummy.scale.set(
+        showBackpack ? p.bagScaleX : 0.001,
+        showBackpack ? p.bagScaleY * h : 0.001,
+        showBackpack ? 1 : 0.001
+      );
       dummy.updateMatrix();
       backpacks.setMatrixAt(i, dummy.matrix);
+
+      // 가방 2: 크로스/메신저백 (허리 뒤 옆으로 삐딱하게)
+      const msgSide = p.bagSide * 0.14;
+      dummy.position.set(
+        x + backX * 0.24 + rightX * msgSide,
+        0.84 * h + sitOffset + bounce,
+        z + backZ * 0.24 + rightZ * msgSide
+      );
+      dummy.rotation.set(leanX, yaw, p.bagSide * 0.14);
+      const showMessenger = p.bagType === 'messenger';
+      dummy.scale.set(
+        showMessenger ? p.bagScaleX : 0.001,
+        showMessenger ? p.bagScaleY : 0.001,
+        showMessenger ? 1 : 0.001
+      );
+      dummy.updateMatrix();
+      messengers.setMatrixAt(i, dummy.matrix);
+
+      // 가방 3: 숄더백/에코백 (한쪽 어깨 옆으로 길게)
+      const toteSide = p.bagSide * 0.28 * w;
+      dummy.position.set(
+        x + backX * 0.09 + rightX * toteSide,
+        0.86 * h + sitOffset + bounce,
+        z + backZ * 0.09 + rightZ * toteSide
+      );
+      dummy.rotation.set(0, yaw, p.bagSide * -0.08);
+      const showTote = p.bagType === 'tote';
+      dummy.scale.set(
+        showTote ? p.bagScaleX : 0.001,
+        showTote ? p.bagScaleY : 0.001,
+        showTote ? 1 : 0.001
+      );
+      dummy.updateMatrix();
+      totes.setMatrixAt(i, dummy.matrix);
     }
 
     const meshes = [
@@ -340,8 +497,13 @@ export default function MarchingCrowd({
       scarves,
       hoods,
       heads,
-      hairs,
+      shortHair,
+      longHair,
+      ponytail,
+      beanie,
       backpacks,
+      messengers,
+      totes,
     ];
     for (const m of meshes) {
       m.instanceMatrix.needsUpdate = true;
@@ -357,12 +519,17 @@ export default function MarchingCrowd({
       leftArmsRef.current?.setColorAt(i, color.set(p.coatColor));
       rightArmsRef.current?.setColorAt(i, color.set(p.coatColor));
       headsRef.current?.setColorAt(i, color.set('#d9be9f'));
-      hairsRef.current?.setColorAt(i, color.set(p.hairColor));
+      shortHairRef.current?.setColorAt(i, color.set(p.hairColor));
+      longHairRef.current?.setColorAt(i, color.set(p.hairColor));
+      ponytailRef.current?.setColorAt(i, color.set(p.hairColor));
+      beanieRef.current?.setColorAt(i, color.set(p.beanieColor));
       leftLegsRef.current?.setColorAt(i, color.set(p.pantsColor));
       rightLegsRef.current?.setColorAt(i, color.set(p.pantsColor));
       leftShoesRef.current?.setColorAt(i, color.set(p.shoeColor));
       rightShoesRef.current?.setColorAt(i, color.set(p.shoeColor));
-      backpacksRef.current?.setColorAt(i, color.set(p.backpackColor));
+      backpacksRef.current?.setColorAt(i, color.set(p.bagColor));
+      messengersRef.current?.setColorAt(i, color.set(p.bagColor));
+      totesRef.current?.setColorAt(i, color.set(p.bagColor));
     });
 
     const refs = [
@@ -372,12 +539,17 @@ export default function MarchingCrowd({
       leftArmsRef,
       rightArmsRef,
       headsRef,
-      hairsRef,
+      shortHairRef,
+      longHairRef,
+      ponytailRef,
+      beanieRef,
       leftLegsRef,
       rightLegsRef,
       leftShoesRef,
       rightShoesRef,
       backpacksRef,
+      messengersRef,
+      totesRef,
     ];
     for (const ref of refs) {
       if (ref.current?.instanceColor) {
@@ -396,7 +568,7 @@ export default function MarchingCrowd({
   });
 
   return (
-    <group name="gukhoe-daero-crowd-refined">
+    <group name="gukhoe-daero-crowd-diverse">
       <instancedMesh ref={leftLegsRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
         <capsuleGeometry args={[0.075, 0.48, 4, 8]} />
         <meshStandardMaterial roughness={0.92} />
@@ -436,12 +608,34 @@ export default function MarchingCrowd({
         <sphereGeometry args={[0.145, 12, 10]} />
         <meshStandardMaterial roughness={0.78} />
       </instancedMesh>
-      <instancedMesh ref={hairsRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
+
+      {/* 다양한 헤어스타일 4종 (+ 후드) */}
+      <instancedMesh ref={shortHairRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
         <sphereGeometry args={[0.162, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
         <meshStandardMaterial roughness={0.88} />
       </instancedMesh>
+      <instancedMesh ref={longHairRef} args={[longHairGeo, undefined, CROWD_COUNT]} castShadow>
+        <meshStandardMaterial roughness={0.88} />
+      </instancedMesh>
+      <instancedMesh ref={ponytailRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
+        <capsuleGeometry args={[0.052, 0.14, 4, 8]} />
+        <meshStandardMaterial roughness={0.88} />
+      </instancedMesh>
+      <instancedMesh ref={beanieRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
+        <sphereGeometry args={[0.168, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.66]} />
+        <meshStandardMaterial roughness={0.94} />
+      </instancedMesh>
+
+      {/* 다양한 가방 3종 (+ 가방 없음) */}
       <instancedMesh ref={backpacksRef} args={[backpackGeo, undefined, CROWD_COUNT]} castShadow>
         <meshStandardMaterial roughness={0.88} />
+      </instancedMesh>
+      <instancedMesh ref={messengersRef} args={[messengerGeo, undefined, CROWD_COUNT]} castShadow>
+        <meshStandardMaterial roughness={0.86} />
+      </instancedMesh>
+      <instancedMesh ref={totesRef} args={[undefined, undefined, CROWD_COUNT]} castShadow>
+        <boxGeometry args={[0.08, 0.34, 0.28]} />
+        <meshStandardMaterial roughness={0.9} />
       </instancedMesh>
     </group>
   );

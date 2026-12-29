@@ -1,0 +1,28 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GukhoeFirstPersonScene from '@/components/demos/march/GukhoeFirstPersonScene';
+---
+
+<BaseLayout
+  title="국회대로 1인칭 걷기 시점 데모"
+  description="키보드 방향키와 마우스 드래그로 군중 사이를 걸어다니며 보는 국회대로 R3F 1인칭 데모"
+>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <a href="/demos/" class="text-xs text-[var(--accent)] hover:underline">← 3D Demos</a>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">국회대로 1인칭 걷기 시점 데모</h1>
+      <p class="mt-1 text-sm text-[var(--text-muted)]">
+        참여자 눈높이(<code>1.62m</code>)에서 <strong>방향키(↑↓←→) / WASD</strong>로 걸어다니고, <strong>마우스 드래그</strong>로 주변을 둘러볼 수 있습니다.
+      </p>
+    </div>
+    <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-400">
+      First-Person Walker
+    </span>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[#dde3ea]">
+    <div class="h-[70vh] min-h-[500px] w-full">
+      <GukhoeFirstPersonScene client:only="react" />
+    </div>
+  </div>
+</BaseLayout>

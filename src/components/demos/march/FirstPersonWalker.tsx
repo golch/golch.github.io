@@ -1,0 +1,146 @@
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Euler, Vector3 } from 'three';
+
+interface FirstPersonWalkerProps {
+  resetToken?: number;
+}
+
+const START_POS = new Vector3(4.2, 1.62, 18.5);
+const EYE_HEIGHT = 1.62;
+
+// 펜스 내부 보행 영역 제한
+const MIN_X = -0.65;
+const MAX_X = 12.15;
+const MIN_Z = -21.5;
+const MAX_Z = 31.0;
+
+/**
+ * 참여자 1인칭 걷기 컨트롤러 (Pointer Lock 없이 브라우저에서 바로 동작)
+ * - ↑/↓ (또는 W/S): 앞/뒤 이동 + 걷기 헤드밥
+ * - ←/→ (또는 A/D): 좌/우 회전
+ * - 마우스 드래그: 자유 시선 회전(위·아래 포함)
+ */
+export default function FirstPersonWalker({ resetToken = 0 }: FirstPersonWalkerProps) {
+  const { camera, gl } = useThree();
+
+  const keysRef = useRef<Record<string, boolean>>({});
+  const yawRef = useRef(0); // 0 = -Z 방향(무대·국회의사당 정면)
+  const pitchRef = useRef(0.06); // 살짝 위를 바라봐 표지판과 돔이 잘 보이도록
+  const posRef = useRef(START_POS.clone());
+  const bobPhaseRef = useRef(0);
+  const draggingRef = useRef(false);
+  const lastMouseRef = useRef({ x: 0, y: 0 });
+  const eulerRef = useRef(new Euler(0, 0, 0, 'YXZ'));
+
+  // 초기 위치 및 리셋 처리
+  useEffect(() => {
+    posRef.current.copy(START_POS);
+    yawRef.current = 0.04;
+    pitchRef.current = 0.06;
+    bobPhaseRef.current = 0;
+
+    camera.position.copy(posRef.current);
+    eulerRef.current.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+    camera.quaternion.setFromEuler(eulerRef.current);
+  }, [resetToken, camera]);
+
+  // 키보드 & 마우스 드래그 이벤트
+  useEffect(() => {
+    const dom = gl.domElement;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      keysRef.current[e.code] = true;
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      keysRef.current[e.code] = false;
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      draggingRef.current = true;
+      lastMouseRef.current = { x: e.clientX, y: e.clientY };
+      dom.style.cursor = 'grabbing';
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!draggingRef.current) return;
+      const dx = e.clientX - lastMouseRef.current.x;
+      const dy = e.clientY - lastMouseRef.current.y;
+      lastMouseRef.current = { x: e.clientX, y: e.clientY };
+
+      yawRef.current -= dx * 0.0045;
+      pitchRef.current = Math.max(
+        -0.55,
+        Math.min(0.85, pitchRef.current - dy * 0.004)
+      );
+    };
+
+    const handlePointerUp = () => {
+      draggingRef.current = false;
+      dom.style.cursor = 'grab';
+    };
+
+    const handleBlur = () => {
+      keysRef.current = {};
+      draggingRef.current = false;
+    };
+
+    dom.style.cursor = 'grab';
+    window.addEventListener('keydown', handleKeyDown, { passive: false });
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+    dom.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+      dom.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [gl]);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const keys = keysRef.current;
+
+    const turnSpeed = 1.65;
+    const moveSpeed = keys['ShiftLeft'] || keys['ShiftRight'] ? 7.0 : 4.2;
+
+    if (keys['ArrowLeft'] || keys['KeyA']) yawRef.current += turnSpeed * dt;
+    if (keys['ArrowRight'] || keys['KeyD']) yawRef.current -= turnSpeed * dt;
+
+    let forwardInput = 0;
+    if (keys['ArrowUp'] || keys['KeyW']) forwardInput += 1;
+    if (keys['ArrowDown'] || keys['KeyS']) forwardInput -= 1;
+
+    if (forwardInput !== 0) {
+      const fx = -Math.sin(yawRef.current);
+      const fz = -Math.cos(yawRef.current);
+      posRef.current.x = Math.max(
+        MIN_X,
+        Math.min(MAX_X, posRef.current.x + fx * forwardInput * moveSpeed * dt)
+      );
+      posRef.current.z = Math.max(
+        MIN_Z,
+        Math.min(MAX_Z, posRef.current.z + fz * forwardInput * moveSpeed * dt)
+      );
+      bobPhaseRef.current += dt * (moveSpeed > 5 ? 11.5 : 8.5);
+    }
+
+    const headBobY = forwardInput !== 0 ? Math.sin(bobPhaseRef.current) * 0.045 : 0;
+    camera.position.set(posRef.current.x, EYE_HEIGHT + headBobY, posRef.current.z);
+
+    eulerRef.current.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+    camera.quaternion.setFromEuler(eulerRef.current);
+  });
+
+  return null;
+}

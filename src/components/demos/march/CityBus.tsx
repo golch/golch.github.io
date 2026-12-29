@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CanvasTexture, ExtrudeGeometry, Shape, type Group } from 'three';
+import { CanvasTexture, DoubleSide, ExtrudeGeometry, Shape, type Group } from 'three';
 
 function createBusRearTexture() {
   const canvas = document.createElement('canvas');
@@ -147,36 +147,54 @@ function createPlateTexture(text: string) {
   return tex;
 }
 
-/** 부드러운 세단 옆모습 실루엣 (ExtrudeGeometry) */
+/** 부드러운 세단 옆모습 실루엣 (ExtrudeGeometry, -Z가 전면/본넷, +Z가 후면/트렁크) */
 function createSedanGeometry() {
+  const depth = 1.72;
   const shape = new Shape();
   shape.moveTo(-2.14, 0.28);
   shape.lineTo(-2.14, 0.62);
   shape.quadraticCurveTo(-2.12, 0.84, -1.86, 0.9);
   shape.lineTo(-1.08, 0.97); // 본넷
-  shape.quadraticCurveTo(-0.78, 1.24, -0.44, 1.44); // 앞유리 곡선
-  shape.lineTo(0.56, 1.45); // 루프
-  shape.quadraticCurveTo(0.95, 1.38, 1.32, 1.0); // 패스트백 뒷유리
-  shape.lineTo(2.02, 0.93); // 트렁크 리드
+  shape.quadraticCurveTo(-0.78, 1.24, -0.44, 1.44); // 앞유리 경사
+  shape.lineTo(0.56, 1.45); // 지붕
+  shape.quadraticCurveTo(0.95, 1.38, 1.32, 1.0); // 뒷유리 경사
+  shape.lineTo(2.02, 0.93); // 트렁크
   shape.quadraticCurveTo(2.16, 0.88, 2.16, 0.64);
   shape.lineTo(2.16, 0.28);
   shape.closePath();
 
   const geo = new ExtrudeGeometry(shape, {
-    depth: 1.72,
+    depth,
     bevelEnabled: true,
     bevelThickness: 0.08,
     bevelSize: 0.06,
     bevelSegments: 3,
     curveSegments: 10,
   });
-  geo.center();
-  geo.rotateY(Math.PI / 2);
+  geo.translate(0, 0, -depth / 2);
+  geo.rotateY(-Math.PI / 2);
   return geo;
 }
 
-/** SUV 옆모습 실루엣 (ExtrudeGeometry) */
+/** 세단 측면 창문 (차체 실루엣과 정확히 맞물리는 사다리꼴 ExtrudeGeometry) */
+function createSedanSideWindowGeometry() {
+  const s = new Shape();
+  // 반시계 방향(CCW) 정의
+  s.moveTo(-0.96, 0.99);
+  s.lineTo(1.22, 1.02);
+  s.lineTo(0.56, 1.41);
+  s.lineTo(-0.44, 1.4);
+  s.closePath();
+
+  const g = new ExtrudeGeometry(s, { depth: 0.036, bevelEnabled: false });
+  g.translate(0, 0, -0.018);
+  g.rotateY(-Math.PI / 2);
+  return g;
+}
+
+/** SUV 옆모습 실루엣 (ExtrudeGeometry, -Z가 전면/본넷, +Z가 후면/해치) */
 function createSuvGeometry() {
+  const depth = 1.84;
   const shape = new Shape();
   shape.moveTo(-2.24, 0.34);
   shape.lineTo(-2.24, 0.78);
@@ -192,16 +210,32 @@ function createSuvGeometry() {
   shape.closePath();
 
   const geo = new ExtrudeGeometry(shape, {
-    depth: 1.84,
+    depth,
     bevelEnabled: true,
     bevelThickness: 0.09,
     bevelSize: 0.06,
     bevelSegments: 3,
     curveSegments: 10,
   });
-  geo.center();
-  geo.rotateY(Math.PI / 2);
+  geo.translate(0, 0, -depth / 2);
+  geo.rotateY(-Math.PI / 2);
   return geo;
+}
+
+/** SUV 측면 창문 (차체 실루엣과 정확히 맞물리는 사다리꼴 ExtrudeGeometry) */
+function createSuvSideWindowGeometry() {
+  const s = new Shape();
+  // 반시계 방향(CCW) 정의
+  s.moveTo(-0.96, 1.18);
+  s.lineTo(2.02, 1.18);
+  s.lineTo(1.62, 1.69);
+  s.lineTo(-0.46, 1.69);
+  s.closePath();
+
+  const g = new ExtrudeGeometry(s, { depth: 0.036, bevelEnabled: false });
+  g.translate(0, 0, -0.018);
+  g.rotateY(-Math.PI / 2);
+  return g;
 }
 
 /** 5스포크 알로이 휠 + 타이어 */
@@ -282,16 +316,18 @@ const LOOP_LENGTH = BACK_Z - FRONT_Z;
 function DetailedSedan({
   color,
   geo,
+  sideWindowGeo,
   plateTex,
 }: {
   color: string;
   geo: ExtrudeGeometry;
+  sideWindowGeo: ExtrudeGeometry;
   plateTex: CanvasTexture;
 }) {
   return (
     <group>
-      {/* 클리어코트 도장 차체 */}
-      <mesh geometry={geo} position={[0, 0.86, 0]} castShadow receiveShadow>
+      {/* 클리어코트 도장 차체 (실제 높이 좌표계 y=0 기준) */}
+      <mesh geometry={geo} position={[0, 0, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={color}
           roughness={0.28}
@@ -301,87 +337,92 @@ function DetailedSedan({
         />
       </mesh>
       {/* 하단 사이드 스커트/언더바디 */}
-      <mesh position={[0, 0.34, 0]}>
+      <mesh position={[0, 0.32, 0]}>
         <boxGeometry args={[1.86, 0.14, 4.18]} />
         <meshStandardMaterial color="#181b21" roughness={0.85} />
       </mesh>
-      {/* 측면 유리 + B필러 */}
-      {[-0.95, 0.95].map((x) => {
-        const rotY = x > 0 ? Math.PI / 2 : -Math.PI / 2;
+      {/* 측면 유리 (사다리꼴 차체 맞춤) + B필러 + 도어 핸들 */}
+      {[-0.942, 0.942].map((x) => {
+        const sign = x > 0 ? 1 : -1;
         return (
           <group key={x}>
-            <mesh position={[x, 1.18, 0.08]} rotation={[0, rotY, 0]}>
-              <planeGeometry args={[1.92, 0.42]} />
-              <meshPhysicalMaterial color="#111a26" roughness={0.12} metalness={0.3} clearcoat={1} />
+            <mesh geometry={sideWindowGeo} position={[x, 0, 0]}>
+              <meshPhysicalMaterial
+                color="#142030"
+                roughness={0.14}
+                metalness={0.35}
+                clearcoat={1}
+                side={DoubleSide}
+              />
             </mesh>
             {/* B필러 */}
-            <mesh position={[x + (x > 0 ? 0.008 : -0.008), 1.18, 0.08]} rotation={[0, rotY, 0]}>
-              <planeGeometry args={[0.1, 0.44]} />
+            <mesh position={[x + sign * 0.022, 1.2, 0.08]}>
+              <boxGeometry args={[0.016, 0.4, 0.09]} />
               <meshStandardMaterial color="#111318" roughness={0.6} />
             </mesh>
             {/* 도어 핸들 2개 */}
-            <mesh position={[x + (x > 0 ? 0.015 : -0.015), 0.9, -0.1]}>
+            <mesh position={[x + sign * 0.012, 0.88, -0.08]}>
               <boxGeometry args={[0.02, 0.04, 0.18]} />
               <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
             </mesh>
-            <mesh position={[x + (x > 0 ? 0.015 : -0.015), 0.9, 0.72]}>
+            <mesh position={[x + sign * 0.012, 0.88, 0.72]}>
               <boxGeometry args={[0.02, 0.04, 0.18]} />
               <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
             </mesh>
           </group>
         );
       })}
-      {/* 뒷유리 / 앞유리 */}
-      <mesh position={[0, 1.19, 0.96]} rotation={[-0.62, 0, 0]}>
-        <planeGeometry args={[1.48, 0.56]} />
+      {/* 뒷유리 / 앞유리 (차체 경사각 정확히 정렬) */}
+      <mesh position={[0, 1.24, 0.96]} rotation={[-0.96, 0, 0]}>
+        <planeGeometry args={[1.56, 0.7]} />
         <meshPhysicalMaterial color="#111a26" roughness={0.1} metalness={0.3} clearcoat={1} />
       </mesh>
-      <mesh position={[0, 1.18, -0.78]} rotation={[-Math.PI + 0.72, 0, 0]}>
-        <planeGeometry args={[1.48, 0.6]} />
+      <mesh position={[0, 1.22, -0.78]} rotation={[Math.PI + 0.9, 0, 0]}>
+        <planeGeometry args={[1.56, 0.68]} />
         <meshPhysicalMaterial color="#131e2c" roughness={0.1} metalness={0.3} clearcoat={1} />
       </mesh>
       {/* 샤크핀 안테나 */}
-      <mesh position={[0, 1.5, 0.48]}>
+      <mesh position={[0, 1.54, 0.44]}>
         <boxGeometry args={[0.06, 0.09, 0.2]} />
         <meshStandardMaterial color="#14181f" roughness={0.4} />
       </mesh>
       {/* 사이드미러 */}
-      {[-1.0, 1.0].map((x) => (
-        <mesh key={x} position={[x, 1.04, -0.58]}>
+      {[-0.98, 0.98].map((x) => (
+        <mesh key={x} position={[x, 1.03, -0.58]}>
           <boxGeometry args={[0.18, 0.11, 0.22]} />
           <meshStandardMaterial color={color} roughness={0.3} metalness={0.4} />
         </mesh>
       ))}
-      {/* 리어 LED 라이트 바 & 머플러 */}
-      <mesh position={[0, 0.76, 2.21]}>
-        <boxGeometry args={[1.64, 0.07, 0.04]} />
+      {/* 리어 LED 라이트 바 & 번호판 & 머플러 (+Z = 후면/트렁크) */}
+      <mesh position={[0, 0.76, 2.22]}>
+        <boxGeometry args={[1.64, 0.065, 0.04]} />
         <meshStandardMaterial color="#dc2626" emissive="#991b1b" emissiveIntensity={0.55} />
       </mesh>
-      <mesh position={[-0.58, 0.72, 2.21]}>
+      <mesh position={[-0.58, 0.72, 2.22]}>
         <boxGeometry args={[0.46, 0.14, 0.04]} />
         <meshStandardMaterial color="#ef4444" emissive="#991b1b" emissiveIntensity={0.5} />
       </mesh>
-      <mesh position={[0.58, 0.72, 2.21]}>
+      <mesh position={[0.58, 0.72, 2.22]}>
         <boxGeometry args={[0.46, 0.14, 0.04]} />
         <meshStandardMaterial color="#ef4444" emissive="#991b1b" emissiveIntensity={0.5} />
       </mesh>
-      <mesh position={[0, 0.56, 2.215]}>
+      <mesh position={[0, 0.56, 2.23]}>
         <planeGeometry args={[0.54, 0.15]} />
         <meshStandardMaterial map={plateTex} roughness={0.5} />
       </mesh>
       {[-0.52, 0.52].map((x) => (
-        <mesh key={x} position={[x, 0.34, 2.18]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh key={x} position={[x, 0.34, 2.2]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.045, 0.045, 0.08, 10]} />
           <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.25} />
         </mesh>
       ))}
-      {/* 전면 헤드라이트 & 라디에이터 그릴 */}
-      <mesh position={[0, 0.58, -2.21]}>
+      {/* 전면 헤드라이트 & 라디에이터 그릴 (-Z = 전면/본넷) */}
+      <mesh position={[0, 0.56, -2.2]}>
         <boxGeometry args={[0.92, 0.24, 0.04]} />
         <meshStandardMaterial color="#111318" roughness={0.6} />
       </mesh>
       {[-0.64, 0.64].map((x) => (
-        <mesh key={x} position={[x, 0.72, -2.2]}>
+        <mesh key={x} position={[x, 0.7, -2.2]}>
           <boxGeometry args={[0.42, 0.12, 0.04]} />
           <meshStandardMaterial color="#fef9c3" emissive="#fef08a" emissiveIntensity={0.65} />
         </mesh>
@@ -398,15 +439,17 @@ function DetailedSedan({
 function DetailedSuv({
   color,
   geo,
+  sideWindowGeo,
   plateTex,
 }: {
   color: string;
   geo: ExtrudeGeometry;
+  sideWindowGeo: ExtrudeGeometry;
   plateTex: CanvasTexture;
 }) {
   return (
     <group>
-      <mesh geometry={geo} position={[0, 1.03, 0]} castShadow receiveShadow>
+      <mesh geometry={geo} position={[0, 0, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={color}
           roughness={0.32}
@@ -416,58 +459,68 @@ function DetailedSuv({
         />
       </mesh>
       {/* 하단 클래딩 범퍼 */}
-      <mesh position={[0, 0.4, 0]}>
+      <mesh position={[0, 0.38, 0]}>
         <boxGeometry args={[1.98, 0.16, 4.46]} />
         <meshStandardMaterial color="#1f2329" roughness={0.9} />
       </mesh>
-      {/* 측면 유리 + B/C 필러 */}
-      {[-1.02, 1.02].map((x) => {
-        const rotY = x > 0 ? Math.PI / 2 : -Math.PI / 2;
+      {/* 측면 유리 (사다리꼴 차체 맞춤) + B/C 필러 */}
+      {[-1.012, 1.012].map((x) => {
+        const sign = x > 0 ? 1 : -1;
         return (
           <group key={x}>
-            <mesh position={[x, 1.4, 0.25]} rotation={[0, rotY, 0]}>
-              <planeGeometry args={[2.54, 0.5]} />
-              <meshPhysicalMaterial color="#111a26" roughness={0.12} metalness={0.3} clearcoat={1} />
+            <mesh geometry={sideWindowGeo} position={[x, 0, 0]}>
+              <meshPhysicalMaterial
+                color="#142030"
+                roughness={0.14}
+                metalness={0.35}
+                clearcoat={1}
+                side={DoubleSide}
+              />
             </mesh>
-            <mesh position={[x + (x > 0 ? 0.008 : -0.008), 1.4, 0.1]} rotation={[0, rotY, 0]}>
-              <planeGeometry args={[0.1, 0.52]} />
+            <mesh position={[x + sign * 0.022, 1.43, 0.06]}>
+              <boxGeometry args={[0.016, 0.5, 0.1]} />
               <meshStandardMaterial color="#111318" roughness={0.6} />
             </mesh>
-            <mesh position={[x + (x > 0 ? 0.008 : -0.008), 1.4, 0.92]} rotation={[0, rotY, 0]}>
-              <planeGeometry args={[0.12, 0.52]} />
+            <mesh position={[x + sign * 0.022, 1.43, 0.94]}>
+              <boxGeometry args={[0.016, 0.5, 0.12]} />
               <meshStandardMaterial color="#111318" roughness={0.6} />
             </mesh>
           </group>
         );
       })}
-      {/* 뒷유리 + 리어 와이퍼 */}
-      <mesh position={[0, 1.42, 1.92]} rotation={[-0.55, 0, 0]}>
-        <planeGeometry args={[1.56, 0.6]} />
+      {/* 뒷유리 / 앞유리 */}
+      <mesh position={[0, 1.42, 2.02]} rotation={[-0.64, 0, 0]}>
+        <planeGeometry args={[1.6, 0.56]} />
         <meshPhysicalMaterial color="#111a26" roughness={0.1} metalness={0.3} clearcoat={1} />
       </mesh>
-      <mesh position={[0.18, 1.24, 2.09]} rotation={[0, 0, 0.2]}>
+      <mesh position={[0, 1.45, -0.82]} rotation={[Math.PI + 0.78, 0, 0]}>
+        <planeGeometry args={[1.62, 0.68]} />
+        <meshPhysicalMaterial color="#131e2c" roughness={0.1} metalness={0.3} clearcoat={1} />
+      </mesh>
+      {/* 리어 와이퍼 */}
+      <mesh position={[0.18, 1.24, 2.15]} rotation={[0, 0, 0.2]}>
         <boxGeometry args={[0.42, 0.03, 0.03]} />
         <meshStandardMaterial color="#111318" />
       </mesh>
       {/* 루프 레일 + 샤크핀 */}
       {[-0.74, 0.74].map((x) => (
-        <mesh key={x} position={[x, 1.8, 0.45]}>
-          <boxGeometry args={[0.07, 0.08, 2.15]} />
+        <mesh key={x} position={[x, 1.84, 0.55]}>
+          <boxGeometry args={[0.07, 0.08, 2.05]} />
           <meshStandardMaterial color="#475569" metalness={0.6} roughness={0.35} />
         </mesh>
       ))}
-      <mesh position={[0, 1.81, 1.15]}>
+      <mesh position={[0, 1.85, 1.25]}>
         <boxGeometry args={[0.06, 0.09, 0.2]} />
         <meshStandardMaterial color="#14181f" />
       </mesh>
       {/* 사이드미러 */}
       {[-1.08, 1.08].map((x) => (
-        <mesh key={x} position={[x, 1.24, -0.68]}>
+        <mesh key={x} position={[x, 1.22, -0.68]}>
           <boxGeometry args={[0.2, 0.14, 0.24]} />
           <meshStandardMaterial color={color} roughness={0.35} />
         </mesh>
       ))}
-      {/* 후미등 & 번호판 */}
+      {/* 후미등 & 번호판 (+Z = 후면/해치) */}
       <mesh position={[0, 0.94, 2.31]}>
         <boxGeometry args={[1.72, 0.07, 0.04]} />
         <meshStandardMaterial color="#dc2626" emissive="#991b1b" emissiveIntensity={0.55} />
@@ -480,10 +533,17 @@ function DetailedSuv({
         <boxGeometry args={[0.48, 0.18, 0.04]} />
         <meshStandardMaterial color="#ef4444" emissive="#991b1b" emissiveIntensity={0.5} />
       </mesh>
-      <mesh position={[0, 0.68, 2.315]}>
+      <mesh position={[0, 0.68, 2.32]}>
         <planeGeometry args={[0.56, 0.16]} />
         <meshStandardMaterial map={plateTex} roughness={0.5} />
       </mesh>
+      {/* 전면 헤드라이트 (-Z = 전면) */}
+      {[-0.68, 0.68].map((x) => (
+        <mesh key={x} position={[x, 0.88, -2.31]}>
+          <boxGeometry args={[0.44, 0.15, 0.04]} />
+          <meshStandardMaterial color="#fef9c3" emissive="#fef08a" emissiveIntensity={0.65} />
+        </mesh>
+      ))}
       {/* 바퀴 4개 */}
       <Wheel position={[-0.96, 0.38, -1.4]} radius={0.38} width={0.25} side={-1} />
       <Wheel position={[0.96, 0.38, -1.4]} radius={0.38} width={0.25} side={1} />
@@ -622,7 +682,9 @@ export default function CityBus({ moving = false }: { moving?: boolean }) {
   const busRearTex = useMemo(() => createBusRearTexture(), []);
   const busFrontLedTex = useMemo(() => createBusFrontLedTexture(), []);
   const sedanGeo = useMemo(() => createSedanGeometry(), []);
+  const sedanSideWindowGeo = useMemo(() => createSedanSideWindowGeometry(), []);
   const suvGeo = useMemo(() => createSuvGeometry(), []);
+  const suvSideWindowGeo = useMemo(() => createSuvSideWindowGeometry(), []);
   const plateTextures = useMemo(
     () => VEHICLES.map((v) => createPlateTexture(v.plate)),
     []
@@ -656,9 +718,19 @@ export default function CityBus({ moving = false }: { moving?: boolean }) {
           {v.type === 'bus' ? (
             <DetailedBus rearTex={busRearTex} frontLedTex={busFrontLedTex} />
           ) : v.type === 'suv' ? (
-            <DetailedSuv color={v.color} geo={suvGeo} plateTex={plateTextures[i]} />
+            <DetailedSuv
+              color={v.color}
+              geo={suvGeo}
+              sideWindowGeo={suvSideWindowGeo}
+              plateTex={plateTextures[i]}
+            />
           ) : (
-            <DetailedSedan color={v.color} geo={sedanGeo} plateTex={plateTextures[i]} />
+            <DetailedSedan
+              color={v.color}
+              geo={sedanGeo}
+              sideWindowGeo={sedanSideWindowGeo}
+              plateTex={plateTextures[i]}
+            />
           )}
         </group>
       ))}
