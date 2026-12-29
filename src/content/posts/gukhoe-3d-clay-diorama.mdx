@@ -10,7 +10,7 @@ archive: false
 import DemoFrame from '@/components/DemoFrame.astro';
 import GukhoeClayScene from '@/components/demos/gukhoe-clay/GukhoeClayScene';
 
-블로그를 **Astro + React Three Fiber(R3F)**로 개편한 뒤, 첫 번째 3D 작업으로 **여의도 국회대로 겨울 행진 장면**을 인터랙티브 씬으로 구성했다.
+블로그를 <strong>Astro + React Three Fiber(R3F)</strong>로 개편한 뒤, 첫 번째 3D 작업으로 **여의도 국회대로 겨울 행진 장면**을 인터랙티브 씬으로 구성했다.
 
 이 프로젝트의 3D 코드 작성과 리팩터링은 대부분 AI의 도움을 받아 진행했다. **Antigravity** 환경에서 **Gemini Neon** 모델을 활용해 방향을 잡고, 로컬 브라우저에서 렌더링 결과를 스크린샷으로 확인하며 문제를 하나씩 고쳐 나가는 방식으로 작업했다.
 
@@ -82,7 +82,7 @@ Three.js 스톱모션 클레이 킷(`fournarin/claymation`)을 참고해 씬 전
    - `512×512` 절차적 지문·엄지 눌림 범프 텍스처를 `onBeforeCompile`로 씬 전체 머티리얼에 자동 패치했다.
 2. **월레스와 그로밋(아드만 스튜디오) 스타일 피규어 (`ClayPeople.tsx`)**
    - 서양배형 머리, 큰 코, 유광 눈알, 개별 눈썹과 미소, 통통한 부츠를 `InstancedMesh` 파츠로 조립했다.
-   - 초기에는 헤어·비니 반구의 `thetaLength` 각도가 너무 커서 눈 아래까지 덮이며 전원이 복면 도둑처럼 보였다. 반구 각도를 줄이자 이번에는 정수리가 모자와 앞머리를 뚫고 나오고, 고개를 돌린 캐릭터는 오일러 회전 순서(`XYZ`) 때문에 모자가 삐뚤어졌다. 회전 순서를 `YXZ`로 변경하고 반경과 앞머리 볼륨을 보정해 **6가지 헤어·모자(짧은 머리, 뽀글 곱슬, 단발, 만두머리, 방울 비니, 야구모자)**를 정리했다.
+   - 초기에는 헤어·비니 반구의 `thetaLength` 각도가 너무 커서 눈 아래까지 덮이며 전원이 복면 도둑처럼 보였다. 반구 각도를 줄이자 이번에는 정수리가 모자와 앞머리를 뚫고 나오고, 고개를 돌린 캐릭터는 오일러 회전 순서(`XYZ`) 때문에 모자가 삐뚤어졌다. 회전 순서를 `YXZ`로 변경하고 반경과 앞머리 볼륨을 보정해 <strong>6가지 헤어·모자(짧은 머리, 뽀글 곱슬, 단발, 만두머리, 방울 비니, 야구모자)</strong>를 정리했다.
 
 ![헤어 캡 각도 때문에 복면 도둑처럼 보이던 초기 클레이 피규어](/images/posts/gukhoe-3d/bug-clay-robber.jpg)
 *반구 각도(`thetaLength`)가 눈 아래까지 내려와 복면처럼 보였던 초기 버전*
