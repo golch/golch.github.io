@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import NationalAssembly from './NationalAssembly';
@@ -85,6 +85,34 @@ export default function SnowyMarchScene() {
         {/* 흐린 겨울 낮 하늘 & 옅은 대기 원근 */}
         <color attach="background" args={['#dde3ea']} />
         <fog attach="fog" args={['#dde3ea', 55, 165]} />
+
+        {/* 절차적 흐린 하늘 환경맵 (외부 HDR 없이 차량 클리어코트·유리·휠 반사광 표현) */}
+        <Environment resolution={128} frames={1}>
+          <Lightformer
+            form="rect"
+            intensity={1.8}
+            color="#f4f8ff"
+            position={[0, 12, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            scale={[40, 40, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.1}
+            color="#dce5f0"
+            position={[15, 4, 15]}
+            rotation={[0, -Math.PI / 4, 0]}
+            scale={[20, 10, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={0.9}
+            color="#cbd5e1"
+            position={[-15, 5, -10]}
+            rotation={[0, Math.PI / 3, 0]}
+            scale={[20, 10, 1]}
+          />
+        </Environment>
 
         {/* 부드러운 흐린 날 확산광 */}
         <hemisphereLight args={['#f4f7fb', '#8c929a', 1.45]} />
