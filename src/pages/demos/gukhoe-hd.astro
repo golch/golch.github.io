@@ -1,0 +1,28 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GukhoeHDScene from '@/components/demos/gukhoe-hd/GukhoeHDScene';
+---
+
+<BaseLayout
+  title="국회의사당 국회대로 HD (Pure Code Edition)"
+  description="외부 3D 모델 없이 순수 Three.js/R3F/GLSL 코드만으로 극한까지 끌어올린 국회대로 3D 씬"
+>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <a href="/demos/" class="text-xs text-[var(--accent)] hover:underline">← 3D Demos</a>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">국회의사당 국회대로 HD (Pure Code Edition)</h1>
+      <p class="mt-1 text-sm text-[var(--text-muted)]">
+        외부 3D 모델 없이 <strong>GLSL 흐린 하늘·PBR 텍스처·개방형 3D 펜스·알파 솔잎 소나무·트러스 표지판·650명 군중</strong>을 순수 코드로 구현한 고화질 버전입니다.
+      </p>
+    </div>
+    <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 font-mono text-xs text-sky-400">
+      Pure Code HD · 650 Crowd
+    </span>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[#dfe4eb]">
+    <div class="h-[72vh] min-h-[520px] w-full">
+      <GukhoeHDScene client:only="react" />
+    </div>
+  </div>
+</BaseLayout>
