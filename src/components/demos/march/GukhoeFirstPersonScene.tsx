@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import NationalAssembly from './NationalAssembly';
@@ -9,16 +9,23 @@ import StageScreen from './StageScreen';
 import CityBus from './CityBus';
 import StreetProps from './StreetProps';
 import Snowfall from './Snowfall';
-import FirstPersonWalker from './FirstPersonWalker';
+import FirstPersonWalker, { type FirstPersonVirtualInput } from './FirstPersonWalker';
+import FirstPersonControlsOverlay from './FirstPersonControlsOverlay';
 
 /**
  * 참여자 1인칭 시점 국회대로 데모
- * - 방향키(↑↓←→) / WASD 로 군중 속을 걸어다니며 마우스 드래그로 시선 회전
+ * - PC: 방향키(↑↓←→) / WASD + 마우스 드래그
+ * - 모바일: 좌측 하단 가상 조이스틱 + 우측 하단 자동 걷기 + 화면 드래그 시선
  */
 export default function GukhoeFirstPersonScene() {
   const [marching, setMarching] = useState(false);
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [resetToken, setResetToken] = useState(0);
+  const virtualInputRef = useRef<FirstPersonVirtualInput>({
+    forward: 0,
+    strafe: 0,
+    autoWalk: false,
+  });
 
   return (
     <div className="relative h-full w-full">
@@ -82,7 +89,7 @@ export default function GukhoeFirstPersonScene() {
         <MarchingCrowd marching={marching} />
         {snowEnabled && <Snowfall count={2800} />}
 
-        <FirstPersonWalker resetToken={resetToken} />
+        <FirstPersonWalker resetToken={resetToken} virtualInputRef={virtualInputRef} />
       </Canvas>
 
       {/* 상단 컨트롤 HUD */}
@@ -122,10 +129,8 @@ export default function GukhoeFirstPersonScene() {
         </button>
       </div>
 
-      {/* 하단 조작 안내 배지 */}
-      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-slate-500/35 bg-slate-900/70 px-4 py-1.5 font-mono text-[11px] whitespace-nowrap text-slate-100 backdrop-blur-md">
-        ↑↓ / W·S 이동 · ←→ / A·D 회전 · Shift 빠르게 걷기 · 마우스 드래그 시선
-      </div>
+      {/* 모바일 가상 조이스틱 + 자동 걷기 + 조작 안내 */}
+      <FirstPersonControlsOverlay virtualInputRef={virtualInputRef} theme="slate" />
     </div>
   );
 }

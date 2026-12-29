@@ -12,7 +12,8 @@ import CrowdHD from './CrowdHD';
 import CrowdGlbHD from './CrowdGlbHD';
 import CityBus from '../march/CityBus';
 import Snowfall from '../march/Snowfall';
-import FirstPersonWalker from '../march/FirstPersonWalker';
+import FirstPersonWalker, { type FirstPersonVirtualInput } from '../march/FirstPersonWalker';
+import FirstPersonControlsOverlay from '../march/FirstPersonControlsOverlay';
 
 type ViewMode = 'photo' | 'traffic' | 'assembly' | 'aerial' | 'first-person';
 
@@ -70,6 +71,11 @@ export default function GukhoeHDScene() {
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [useGlbCrowd, setUseGlbCrowd] = useState(true);
   const [fpResetToken, setFpResetToken] = useState(0);
+  const virtualInputRef = useRef<FirstPersonVirtualInput>({
+    forward: 0,
+    strafe: 0,
+    autoWalk: false,
+  });
 
   const isFirstPerson = viewMode === 'first-person';
   const activePreset =
@@ -128,7 +134,7 @@ export default function GukhoeHDScene() {
         {snowEnabled && <Snowfall count={3200} />}
 
         {isFirstPerson ? (
-          <FirstPersonWalker resetToken={fpResetToken} />
+          <FirstPersonWalker resetToken={fpResetToken} virtualInputRef={virtualInputRef} />
         ) : (
           <>
             <OrbitCameraRig preset={activePreset} controlsRef={controlsRef} />
@@ -216,11 +222,9 @@ export default function GukhoeHDScene() {
         </button>
       </div>
 
-      {/* 1인칭 모드일 때만 하단 조작 안내 표시 */}
+      {/* 1인칭 모드일 때만 가상 조이스틱 + 자동 걷기 + 조작 안내 표시 */}
       {isFirstPerson && (
-        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-slate-500/35 bg-slate-900/75 px-4 py-1.5 font-mono text-[11px] whitespace-nowrap text-slate-100 backdrop-blur-md">
-          ↑↓ / W·S 이동 · ←→ / A·D 회전 · Shift 빠르게 · 마우스 드래그 시선
-        </div>
+        <FirstPersonControlsOverlay virtualInputRef={virtualInputRef} theme="slate" />
       )}
     </div>
   );

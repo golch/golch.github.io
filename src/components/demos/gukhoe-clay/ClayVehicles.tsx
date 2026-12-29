@@ -13,46 +13,46 @@ import { sculptClayGeometry } from './ClayShaderPatch';
 
 function createClayBusRearTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#3b73c4';
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
 
     // 둥근 점토 창문 테두리
     ctx.fillStyle = '#2b3440';
     ctx.beginPath();
-    ctx.roundRect(24, 24, 208, 86, 18);
+    ctx.roundRect(48, 48, 416, 172, 34);
     ctx.fill();
 
     // 손글씨 느낌의 163
     ctx.fillStyle = '#f8f5ee';
-    ctx.font = '900 44px sans-serif';
+    ctx.font = '900 88px "Pretendard", "Malgun Gothic", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText('163', 216, 68);
+    ctx.fillText('163', 430, 136);
 
     // 크림색 점토 광고판
     ctx.fillStyle = '#efe9dc';
     ctx.beginPath();
-    ctx.roundRect(24, 126, 208, 66, 14);
+    ctx.roundRect(48, 252, 416, 132, 26);
     ctx.fill();
     ctx.fillStyle = '#5c6670';
-    ctx.font = 'bold 20px sans-serif';
+    ctx.font = 'bold 42px "Pretendard", "Malgun Gothic", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('동아운수', 128, 160);
+    ctx.fillText('동아운수', 256, 320);
 
     // 노란 번호판 + 동그란 후미등
     ctx.fillStyle = '#efc94c';
     ctx.beginPath();
-    ctx.roundRect(86, 208, 84, 28, 8);
+    ctx.roundRect(172, 414, 168, 56, 16);
     ctx.fill();
 
     ctx.fillStyle = '#d9534f';
     ctx.beginPath();
-    ctx.arc(46, 222, 14, 0, Math.PI * 2);
-    ctx.arc(210, 222, 14, 0, Math.PI * 2);
+    ctx.arc(92, 442, 28, 0, Math.PI * 2);
+    ctx.arc(420, 442, 28, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new CanvasTexture(canvas);
@@ -245,14 +245,18 @@ export default function ClayVehicles({
                   </mesh>
                 </group>
               ))}
-              {/* 후면 163 텍스처 */}
-              <mesh position={[0, 1.9, 5.12]}>
-                <planeGeometry args={[2.22, 2.45]} />
+              {/* 후면 163 플레이트 (손빚음 요철이 뚫고 나오지 않도록 도톰한 백킹 패널 + 텍스처) */}
+              <mesh position={[0, 1.9, 5.11]}>
+                <boxGeometry args={[2.16, 2.38, 0.14]} />
+                <meshStandardMaterial color={v.color} roughness={0.86} />
+              </mesh>
+              <mesh position={[0, 1.9, 5.184]}>
+                <planeGeometry args={[2.14, 2.36]} />
                 <meshStandardMaterial map={busRearTex} roughness={0.85} />
               </mesh>
               {/* 전면 유리 + 동글동글한 클레이 헤드라이트 */}
-              <mesh position={[0, 2.2, -5.12]} rotation={[0, Math.PI, 0]}>
-                <boxGeometry args={[2.0, 1.25, 0.08]} />
+              <mesh position={[0, 2.2, -5.14]} rotation={[0, Math.PI, 0]}>
+                <boxGeometry args={[2.0, 1.25, 0.12]} />
                 <meshStandardMaterial color="#283546" roughness={0.6} />
               </mesh>
               {[-0.78, 0.78].map((hx) => (
@@ -280,17 +284,23 @@ export default function ClayVehicles({
               >
                 <meshStandardMaterial color={v.color} roughness={0.86} />
               </mesh>
-              {/* 동글동글한 측면 점토 창문 패드 */}
+              {/* 동글동글한 측면 점토 창문 패드 (캐빈 안쪽에 깔끔하게 안착) */}
               {[-1, 1].map((side) => (
                 <mesh
                   key={side}
                   position={[
-                    side * (v.type === 'suv' ? 1.02 : 0.96),
-                    v.type === 'suv' ? 1.44 : 1.22,
-                    v.type === 'suv' ? 0.25 : 0.05,
+                    side * (v.type === 'suv' ? 0.97 : 0.92),
+                    v.type === 'suv' ? 1.4 : 1.21,
+                    v.type === 'suv' ? 0.58 : 0.16,
                   ]}
                 >
-                  <boxGeometry args={[0.08, v.type === 'suv' ? 0.42 : 0.34, v.type === 'suv' ? 2.1 : 1.45]} />
+                  <boxGeometry
+                    args={[
+                      0.12,
+                      v.type === 'suv' ? 0.36 : 0.3,
+                      v.type === 'suv' ? 1.56 : 1.18,
+                    ]}
+                  />
                   <meshStandardMaterial color="#2a3545" roughness={0.62} />
                 </mesh>
               ))}

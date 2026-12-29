@@ -24,28 +24,28 @@ function createRoadSignTexture() {
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 54px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.font = 'bold 40px "Pretendard", "Malgun Gothic", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('← 영등포구청', 183, 90);
-    ctx.fillText('↑ 국회의사당', 512, 90);
-    ctx.fillText('신촌로터리 →', 841, 90);
+    ctx.fillText('← 영등포구청', 183, 92, 296);
+    ctx.fillText('↑ 국회의사당', 512, 92, 296);
+    ctx.fillText('신촌로터리 →', 841, 92, 296);
 
     // 하단 파란색 국회대로 표지
     ctx.fillStyle = '#155da0';
     ctx.fillRect(18, 176, 988, 318);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 118px "Pretendard", "Malgun Gothic", sans-serif';
-    ctx.fillText('국회대로', 512, 286);
+    ctx.font = 'bold 112px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.fillText('국회대로', 512, 286, 680);
 
-    ctx.font = 'bold 60px "Pretendard", "Malgun Gothic", sans-serif';
-    ctx.fillText('Gukhoe-daero', 512, 382);
+    ctx.font = 'bold 54px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.fillText('Gukhoe-daero', 512, 380, 680);
 
-    ctx.font = 'bold 48px "Pretendard", "Malgun Gothic", sans-serif';
-    ctx.fillText('170m', 512, 448);
+    ctx.font = 'bold 44px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.fillText('170m', 512, 444, 400);
 
-    ctx.font = 'bold 124px sans-serif';
+    ctx.font = 'bold 116px sans-serif';
     ctx.fillText('‹', 96, 336);
     ctx.fillText('›', 928, 336);
   }
