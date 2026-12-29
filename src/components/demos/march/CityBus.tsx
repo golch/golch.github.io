@@ -678,7 +678,13 @@ function DetailedBus({
  * 코드 기반 고디테일 서울 간선버스(163) + 승용차/SUV 7대
  * - clearcoat 도장, ExtrudeGeometry 실루엣, 5스포크 알로이 휠, B/C 필러, 번호판
  */
-export default function CityBus({ moving = false }: { moving?: boolean }) {
+export default function CityBus({
+  moving = false,
+  stopMotionFps = 0,
+}: {
+  moving?: boolean;
+  stopMotionFps?: number;
+}) {
   const busRearTex = useMemo(() => createBusRearTexture(), []);
   const busFrontLedTex = useMemo(() => createBusFrontLedTexture(), []);
   const sedanGeo = useMemo(() => createSedanGeometry(), []);
@@ -695,7 +701,10 @@ export default function CityBus({ moving = false }: { moving?: boolean }) {
   useFrame((_, delta) => {
     if (!moving) return;
     timeRef.current += Math.min(delta, 0.05);
-    const t = timeRef.current;
+    const t =
+      stopMotionFps > 0
+        ? Math.floor(timeRef.current * stopMotionFps) / stopMotionFps
+        : timeRef.current;
 
     VEHICLES.forEach((v, i) => {
       const grp = refs.current[i];

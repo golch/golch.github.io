@@ -67,6 +67,7 @@ interface PersonInstance {
 interface VatUniforms {
   uTime: { value: number };
   uWalkBlend: { value: number };
+  uStepMode: { value: number };
   uVatTex: { value: DataTexture };
 }
 
@@ -280,6 +281,7 @@ function attachVatShader(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uWalkBlend = uniforms.uWalkBlend;
+    shader.uniforms.uStepMode = uniforms.uStepMode;
     shader.uniforms.uVatTex = uniforms.uVatTex;
 
     shader.vertexShader =
@@ -288,6 +290,7 @@ function attachVatShader(
       attribute vec2 aWalkParams;
       uniform float uTime;
       uniform float uWalkBlend;
+      uniform float uStepMode;
       uniform sampler2D uVatTex;
       ` + shader.vertexShader;
 
@@ -300,7 +303,7 @@ function attachVatShader(
         float fExact = phase * ${WALK_FRAMES.toFixed(1)};
         int f0 = int(floor(fExact)) % ${WALK_FRAMES};
         int f1 = (f0 + 1) % ${WALK_FRAMES};
-        float frac = fract(fExact);
+        float frac = uStepMode > 0.5 ? 0.0 : fract(fExact);
         int vid = clamp(int(aVertexId + 0.5), 0, ${vertexCount - 1});
         vec3 p0 = texelFetch(uVatTex, ivec2(vid, f0), 0).xyz;
         vec3 p1 = texelFetch(uVatTex, ivec2(vid, f1), 0).xyz;
@@ -318,6 +321,7 @@ function GlbModelCrowdGroup({
   seed,
   marching,
   paused,
+  stopMotionFps,
   bagGeo,
   pocketGeo,
 }: {
@@ -326,6 +330,7 @@ function GlbModelCrowdGroup({
   seed: number;
   marching: boolean;
   paused: boolean;
+  stopMotionFps: number;
   bagGeo: ExtrudeGeometry;
   pocketGeo: ExtrudeGeometry;
 }) {
@@ -491,6 +496,7 @@ function GlbModelCrowdGroup({
       const uniforms: VatUniforms = {
         uTime: { value: 0 },
         uWalkBlend: { value: 0 },
+        uStepMode: { value: 0 },
         uVatTex: { value: vatTex },
       };
       attachVatShader(stdMat, uniforms, count, `${url}-${mIdx}`);
@@ -674,12 +680,21 @@ function GlbModelCrowdGroup({
 
     if (blendRef.current > 0.002) {
       timeRef.current += dt * blendRef.current;
-      applyTransforms(timeRef.current, blendRef.current);
+    }
+
+    const effectiveTime =
+      stopMotionFps > 0
+        ? Math.floor(timeRef.current * stopMotionFps) / stopMotionFps
+        : timeRef.current;
+
+    if (blendRef.current > 0.002) {
+      applyTransforms(effectiveTime, blendRef.current);
     }
 
     for (const part of parts) {
-      part.uniforms.uTime.value = timeRef.current;
+      part.uniforms.uTime.value = effectiveTime;
       part.uniforms.uWalkBlend.value = blendRef.current;
+      part.uniforms.uStepMode.value = stopMotionFps > 0 ? 1 : 0;
     }
   });
 
@@ -717,9 +732,11 @@ function GlbModelCrowdGroup({
 export default function CrowdGlbHD({
   marching = false,
   paused = false,
+  stopMotionFps = 0,
 }: {
   marching?: boolean;
   paused?: boolean;
+  stopMotionFps?: number;
 }) {
   const bagGeo = useMemo(() => createRoundedBackpackGeometry(), []);
   const pocketGeo = useMemo(() => createBackpackPocketGeometry(), []);
@@ -735,6 +752,7 @@ export default function CrowdGlbHD({
             seed={20261229 + idx * 9173}
             marching={marching}
             paused={paused}
+            stopMotionFps={stopMotionFps}
             bagGeo={bagGeo}
             pocketGeo={pocketGeo}
           />

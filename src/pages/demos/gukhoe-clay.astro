@@ -1,0 +1,28 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import GukhoeClayScene from '@/components/demos/gukhoe-clay/GukhoeClayScene';
+---
+
+<BaseLayout
+  title="국회의사당 클레이메이션 에디션 (Stop-Motion Clay)"
+  description="지문·엄지 눌림 점토 범프, 12fps/8fps 스톱모션 보일, 틸트-시프트 매크로 렌즈를 적용한 국회대로 클레이메이션 데모"
+>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <a href="/demos/" class="text-xs text-[var(--accent)] hover:underline">← 3D Demos</a>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">국회의사당 클레이메이션 에디션 (Stop-Motion Clay)</h1>
+      <p class="mt-1 text-sm text-[var(--text-muted)]">
+        <code>fournarin/claymation</code>의 핵심 기법을 참고해 <strong>점토 지문·눌림 범프, 12fps/8fps 스톱모션 정점 보일(Boil), 12fps 스텝 걷기/차량, 틸트-시프트 미니어처 렌즈</strong>를 적용했습니다.
+      </p>
+    </div>
+    <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-xs text-amber-400">
+      Stop-Motion · 12fps Clay
+    </span>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-[#e7e1d7]">
+    <div class="h-[72vh] min-h-[520px] w-full">
+      <GukhoeClayScene client:only="react" />
+    </div>
+  </div>
+</BaseLayout>
